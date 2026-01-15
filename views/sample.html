@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>VeriSum UI - High Fidelity</title>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+JP:wght@400;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css">
+    <style>
+        :root {
+            --sidebar-bg: #3a3a3a;
+            --gutter-bg: #eff7f5;
+            --main-bg: #fcfdfd;
+            --text-main: #333333;
+            --accent-teal: #a8cbc7;
+            --check-green: #4cb6ac;
+            --warn-red: #ff8b81;
+            --info-orange: #ffb84c;
+            --font-serif: 'Noto Serif JP', serif;
+        }
+
+        * { box-sizing: border-box; }
+        body, html { margin: 0; padding: 0; height: 100vh; font-family: var(--font-serif); overflow: hidden; }
+
+        .app-shell { display: flex; height: 100%; width: 100%; }
+
+        /* --- サイドバー --- */
+        .sidebar {
+            width: 200px;
+            background: var(--sidebar-bg);
+            color: #ececec;
+            display: flex;
+            flex-direction: column;
+            flex-shrink: 0;
+            padding: 20px 0;
+        }
+        .brand { font-size: 24px; font-weight: 700; padding: 10px 25px; margin-bottom: 20px; color: #fff; }
+        .new-btn { margin: 0 15px 25px; padding: 10px; font-size: 14px; cursor: pointer; display: flex; align-items: center; gap: 8px; }
+        .nav-item { padding: 12px 25px; font-size: 13px; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .nav-item.active { background: var(--accent-teal); color: #222; font-weight: 600; border-radius: 0 20px 20px 0; margin-right: 15px; }
+        .logout { margin-top: auto; padding: 20px 25px; font-size: 14px; color: #bbb; display: flex; align-items: center; gap: 10px; cursor: pointer; }
+
+        /* --- メインコンテンツ --- */
+        .main-container {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            background: var(--main-bg);
+            position: relative;
+        }
+
+        .scroll-area { flex: 1; overflow-y: auto; position: relative; }
+        
+        .content-body {
+            position: relative;
+            background: linear-gradient(to right, var(--gutter-bg) 50px, transparent 50px);
+            min-height: 100%;
+            padding-bottom: 120px;
+        }
+
+        .row { display: flex; position: relative; }
+        .row.highlight { background-color: #eef7f5; }
+
+        /* 修正箇所: border-rightを追加 */
+        .gutter-col {
+            width: 50px;
+            display: flex;
+            justify-content: center;
+            padding-top: 8px;
+            flex-shrink: 0;
+            border-right: 1px solid #e0e0e0; 
+        }
+
+        .text-col {
+            flex: 1;
+            padding: 8px 40px 8px 15px;
+            font-size: 15px;
+            line-height: 1.6;
+            color: var(--text-main);
+        }
+
+        .section-title { font-size: 20px; font-weight: 700; margin: 30px 0 20px 0; }
+
+        /* アイコン類 */
+        .status-circle { width: 20px; height: 20px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: bold; }
+        .status-none { border: 1.5px solid #ccc; background: #fff; }
+        .status-check { background: var(--check-green); color: #fff; }
+        .status-warn { background: var(--warn-red); color: #fff; }
+        .status-info { background: var(--info-orange); color: #fff; }
+
+        /* アクション */
+        .action-bar { display: flex; justify-content: flex-end; align-items: center; gap: 15px; margin-top: 8px; color: #888; font-size: 13px; }
+        .btn-ask { cursor: pointer; display: flex; align-items: center; gap: 4px; }
+
+        /* 切り取り線 */
+        .separator { display: flex; align-items: center; margin: 20px 0; }
+        .sep-line { flex: 1; border: none; border-top: 1px solid #e0e0e0; margin-right: 20px; }
+
+        /* ポップアップ */
+        .popup {
+            position: absolute;
+            left: 280px; top: 10px;
+            width: 320px;
+            background: #444;
+            color: #fff;
+            padding: 15px;
+            border-radius: 8px;
+            box-shadow: 0 8px 24px rgba(0,0,0,0.2);
+            z-index: 10;
+        }
+        .popup-header { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; margin-bottom: 10px; }
+        .popup-close { margin-left: auto; cursor: pointer; opacity: 0.7; }
+        .popup-content { font-size: 13px; line-height: 1.6; opacity: 0.9; }
+
+        /* フッター入力エリア */
+        .input-area { 
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            padding: 20px 50px 40px 50px; 
+            background: transparent;
+            pointer-events: none;
+        }
+        .search-wrapper {
+            max-width: 800px;
+            margin: 0 auto;
+            background: #fff;
+            border: 1px solid #ddd;
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            padding: 8px 15px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+            pointer-events: auto;
+        }
+        .search-wrapper input { flex: 1; border: none; padding: 10px; outline: none; font-family: var(--font-serif); font-size: 14px; }
+        .send-btn { background: #9bb1ae; color: #fff; border: none; width: 32px; height: 32px; border-radius: 8px; cursor: pointer; transition: background 0.2s; }
+        .send-btn:hover { background: var(--check-green); }
+
+        /* --- PDFパネル --- */
+        .pdf-panel { width: 40%; background: #555; display: flex; flex-direction: column; }
+        .pdf-nav { background: #222; padding: 8px; color: #999; text-align: center; font-size: 13px; }
+        .page-badge { background: #000; color: #fff; padding: 2px 8px; border-radius: 4px; margin: 0 5px; }
+        .pdf-view { flex: 1; background: #666; padding: 20px; display: flex; justify-content: center; }
+        .pdf-page { background: #fff; width: 100%; height: 100%; padding: 40px; color: #333; font-size: 24px; font-weight: bold; }
+
+        /* リサイズハンドル */
+        .resizer { width: 6px; background: #333; position: relative; cursor: col-resize; display: flex; align-items: center; justify-content: center; z-index: 20; }
+        .resizer-icon {
+            position: absolute; width: 32px; height: 32px; background: #444; border: 1px solid #666;
+            border-radius: 50%; color: #fff; display: flex; align-items: center; justify-content: center; font-size: 12px;
+        }
+    </style>
+</head>
+<body>
+
+<div class="app-shell">
+    <aside class="sidebar">
+        <div class="brand">VeriSum</div>
+        <div class="new-btn"><i class="fa-solid fa-plus"></i> 新規追加</div>
+        <div class="nav-item active">LLMを用いたQAGS</div>
+        <div class="nav-item">犬と人が本気で遊べ</div>
+        <div class="nav-item">しりとり課題を通し</div>
+        <div class="nav-item">しりとり単語系列の</div>
+        <div class="logout"><i class="fa-solid fa-right-from-bracket"></i> ログアウト</div>
+    </aside>
+
+    <main class="main-container">
+        <div class="scroll-area">
+            <div class="content-body">
+                <div class="row">
+                    <div class="gutter-col"></div>//これが検証結果を表現する丸いやつ
+                    <div class="text-col">
+                        <h1 class="section-title">要約：LLMを用いたQAGSによる文書要約評価の改善</h1>
+                    </div>
+                </div>
+
+                <div class="row">
+                    <div class="gutter-col"><div class="status-circle status-none"></div></div>
+                    <div class="text-col">本研究では、従来のQAGS手法の限界を補うために、質問生成を原文から行う新たなQAGS手法を提案し、LLMを活用して要約評価の精度向上を図った。</div>
+                </div>
+
+                <div class="row">
+                    <div class="gutter-col"><div class="status-circle status-check"><i class="fa-solid fa-check"></i></div></div>
+                    <div class="text-col">従来のQAGSは要約文から質問を生成するため、ハルシネーションの検出は可能だが、情報の取りこぼしに関する評価は難しかった。</div>
+                </div>
+//要約と検証結果全て表示された後に <div class="row">とカーソルが被ったきの表示： ↓
+                <div class="row highlight">
+                    <div class="gutter-col"><div class="status-circle status-warn">?</div></div>
+                    <div class="text-col">
+                        提案手法では、LLMを用いて原文から質問を生成することで、要約文に含まれるべき情報の欠落を評価可能にし、日本語への応用も容易になる利点がある。
+                        <div class="action-bar">
+                            <span class="btn-ask"><i class="fa-solid fa-reply fa-flip-horizontal"></i> 質問する</span>
+                            <i class="fa-regular fa-copy"></i>
+                        </div>
+
+                        <div class="popup">
+                            <div class="popup-header">
+                                <div class="status-circle status-warn" style="width:16px; height:16px; font-size:10px;">?</div>
+                                ハルシネーションの可能性
+                                <span class="popup-close">×</span>
+                            </div>
+                            <div class="popup-content">
+                                従来のQAGSは要約文から質問を生成するため、ハルシネーションの検出は可能だが、情報の取りこぼしに関する評価は難しかった。
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="row">
+                    <div class="gutter-col"><div class="status-circle status-info">?</div></div>
+                    <div class="text-col">模擬会議書き起こしデータと5名による要約文を用いた実験では、人手評価との相関において、ConsistencyはQAGS-summaryが、RelevanceはQAGS-sourceが最も高い相関を示した。</div>
+                </div>
+
+                <div class="row">
+                    <div class="gutter-col"></div>
+                    <div class="text-col">
+                        <div class="separator">
+                            <hr class="sep-line">
+                            <i class="fa-regular fa-copy" style="color:#ccc;"></i>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="row">
+                    <div class="gutter-col"><div class="status-circle status-none"></div></div>
+                    <div class="text-col">
+                        <h2 class="section-title" style="margin-top:0;">Q. この研究の限界は？</h2>
+                    </div>
+                </div>
+
+                <div class="row">
+                    <div class="gutter-col"><div class="status-circle status-check"><i class="fa-solid fa-check"></i></div></div>
+                    <div class="text-col">本研究の限界としては、評価指標の有効性がConsistencyおよびRelevanceにおいてのみ強く示された点が挙げられる。</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="input-area">
+            <div class="search-wrapper">
+                <input type="text" placeholder="PDFについて質問">
+                <button class="send-btn"><i class="fa-solid fa-arrow-up"></i></button>
+            </div>
+        </div>
+    </main>
+
+    <div class="resizer">
+        <div class="resizer-icon"><i class="fa-solid fa-arrows-left-right"></i></div>
+    </div>
+
+    <aside class="pdf-panel">
+        <div class="pdf-nav">
+            &lt; <span class="page-badge">1</span> / 2 &gt;
+        </div>
+        <div class="pdf-view">
+            <div class="pdf-page">
+                実際はここに論文PDFが表示される
+            </div>
+        </div>
+    </aside>
+</div>
+
+</body>
+</html>

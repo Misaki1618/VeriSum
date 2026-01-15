@@ -1,0 +1,10 @@
+default_env: &default
+  adapter: postgresql
+  encoding: unicode
+  database: verisum3_db
+
+development:
+  <<: *default
+
+production:
+  <<: *default

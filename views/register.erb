@@ -1,0 +1,709 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>VeriSum - 新規登録</title>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+JP:wght@400;600;700&family=Source+Code+Pro:wght@300;400;500&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css">
+    <style>
+        :root {
+            --sidebar-bg: #3a3a3a;
+            --main-bg: #fcfdfd;
+            --gutter-bg: #eff7f5;
+            --text-main: #333333;
+            --accent-teal: #a8cbc7;
+            --check-green: #4cb6ac;
+            --border-light: #e0e0e0;
+            --font-serif: 'Noto Serif JP', serif;
+            --font-mono: 'Source Code Pro', monospace;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: var(--font-serif);
+            height: 100vh;
+            display: flex;
+            overflow: hidden;
+            background: linear-gradient(135deg, var(--gutter-bg) 0%, var(--main-bg) 50%);
+        }
+
+        
+        .side-panel {
+            width: 45%;
+            background: #5f7a77;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            position: relative;
+            color: #ececec;
+        }
+
+        .brand-section {
+            text-align: center;
+            z-index: 2;
+        }
+
+        .brand-title {
+            font-size: 48px;
+            font-weight: 700;
+            color: #fff;
+            margin-bottom: 20px;
+            letter-spacing: 2px;
+        }
+
+        .brand-subtitle {
+            font-size: 16px;
+            color: var(--accent-teal);
+            font-weight: 400;
+            opacity: 0.9;
+            letter-spacing: 1px;
+        }
+
+       
+        .bg-decoration {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+        }
+
+        .bg-decoration::before {
+            content: '';
+            position: absolute;
+            top: -50%;
+            right: -20%;
+            width: 400px;
+            height: 400px;
+            background: linear-gradient(135deg, var(--accent-teal) 0%, transparent 70%);
+            border-radius: 50%;
+            opacity: 0.1;
+            animation: float 20s ease-in-out infinite;
+        }
+
+        .bg-decoration::after {
+            content: '';
+            position: absolute;
+            bottom: -30%;
+            left: -10%;
+            width: 300px;
+            height: 300px;
+            background: linear-gradient(45deg, var(--check-green) 0%, transparent 70%);
+            border-radius: 50%;
+            opacity: 0.08;
+            animation: float 15s ease-in-out infinite reverse;
+        }
+
+        @keyframes float {
+            0%, 100% { transform: translateY(0px) rotate(0deg); }
+            50% { transform: translateY(-20px) rotate(180deg); }
+        }
+
+    
+        .register-panel {
+            width: 55%;
+            background: var(--main-bg);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+            padding: 40px;
+        }
+
+     
+        .register-panel::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 50px;
+            bottom: 0;
+            width: 1px;
+            background: var(--border-light);
+            opacity: 0.3;
+        }
+
+        .register-form {
+            width: 100%;
+            max-width: 400px;
+            position: relative;
+        }
+
+        .form-header {
+            margin-bottom: 30px;
+            text-align: center;
+        }
+
+        .form-title {
+            font-size: 28px;
+            font-weight: 600;
+            color: var(--text-main);
+            margin-bottom: 8px;
+        }
+
+        .form-subtitle {
+            font-size: 14px;
+            color: #666;
+            font-weight: 400;
+        }
+
+        .form-group {
+            margin-bottom: 20px;
+            position: relative;
+        }
+
+        .form-label {
+            display: block;
+            font-size: 13px;
+            color: var(--text-main);
+            margin-bottom: 8px;
+            font-weight: 500;
+            letter-spacing: 0.5px;
+        }
+
+        .form-input {
+            width: 100%;
+            padding: 12px 16px;
+            border: 1.5px solid var(--border-light);
+            border-radius: 8px;
+            font-size: 15px;
+            font-family: var(--font-serif);
+            background: #fff;
+            transition: all 0.2s ease;
+            outline: none;
+        }
+
+        .form-input:focus {
+            border-color: var(--accent-teal);
+            box-shadow: 0 0 0 3px rgba(168, 203, 199, 0.1);
+            transform: translateY(-1px);
+        }
+
+        .form-input::placeholder {
+            color: #999;
+            font-size: 14px;
+        }
+
+        .register-button {
+            width: 100%;
+            padding: 14px;
+            background: var(--check-green);
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 15px;
+            font-weight: 600;
+            font-family: var(--font-serif);
+            cursor: pointer;
+            transition: all 0.2s ease;
+            position: relative;
+            overflow: hidden;
+            margin-top: 10px;
+        }
+
+        .register-button:hover {
+            background: #3a9d93;
+            transform: translateY(-2px);
+            box-shadow: 0 8px 25px rgba(76, 182, 172, 0.3);
+        }
+
+        .register-button:active {
+            transform: translateY(0);
+        }
+
+        .register-button.loading {
+            pointer-events: none;
+            background: #ccc;
+        }
+
+        .register-button.loading::after {
+            content: '';
+            position: absolute;
+            width: 16px;
+            height: 16px;
+            border: 2px solid transparent;
+            border-top: 2px solid white;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+        }
+
+        @keyframes spin {
+            0% { transform: translate(-50%, -50%) rotate(0deg); }
+            100% { transform: translate(-50%, -50%) rotate(360deg); }
+        }
+
+       
+        .form-input:focus + .input-icon {
+            color: var(--accent-teal);
+        }
+
+      
+        .input-wrapper {
+            position: relative;
+        }
+
+        .input-icon {
+            position: absolute;
+            right: 16px;
+            top: 50%;
+            transform: translateY(-50%);
+            color: #ccc;
+            font-size: 14px;
+            transition: color 0.2s ease;
+            pointer-events: none;
+        }
+
+      
+        .password-toggle {
+            position: absolute;
+            right: 16px;
+            top: 50%;
+            transform: translateY(-50%);
+            background: none;
+            border: none;
+            color: #999;
+            cursor: pointer;
+            padding: 4px;
+            border-radius: 4px;
+            transition: color 0.2s ease;
+        }
+
+        .password-toggle:hover {
+            color: var(--accent-teal);
+        }
+
+       
+        .error-message {
+            background: #ffebee;
+            color: #c62828;
+            padding: 12px 16px;
+            border-radius: 6px;
+            border-left: 4px solid #c62828;
+            margin-bottom: 20px;
+            font-size: 14px;
+            animation: slideInDown 0.3s ease;
+        }
+
+        
+        .success-message {
+            background: #e8f5e8;
+            color: #2e7d32;
+            padding: 12px 16px;
+            border-radius: 6px;
+            border-left: 4px solid #2e7d32;
+            margin-bottom: 20px;
+            font-size: 14px;
+            animation: slideInDown 0.3s ease;
+        }
+
+        @keyframes slideInDown {
+            from {
+                opacity: 0;
+                transform: translateY(-10px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+    
+        .password-strength {
+            margin-top: 8px;
+            margin-bottom: 16px;
+        }
+
+        .strength-bar {
+            height: 4px;
+            background: #e0e0e0;
+            border-radius: 2px;
+            overflow: hidden;
+            margin-bottom: 4px;
+        }
+
+        .strength-fill {
+            height: 100%;
+            transition: all 0.3s ease;
+            border-radius: 2px;
+        }
+
+        .strength-text {
+            font-size: 12px;
+            color: #666;
+        }
+
+        .strength-weak .strength-fill {
+            width: 33%;
+            background: #f44336;
+        }
+
+        .strength-medium .strength-fill {
+            width: 66%;
+            background: #ff9800;
+        }
+
+        .strength-strong .strength-fill {
+            width: 100%;
+            background: #4caf50;
+        }
+
+       
+        .checkbox-wrapper {
+            display: flex;
+            align-items: flex-start;
+            margin: 20px 0;
+            gap: 12px;
+        }
+
+        .checkbox-input {
+            width: 18px;
+            height: 18px;
+            margin-top: 2px;
+            accent-color: var(--check-green);
+        }
+
+        .checkbox-label {
+            font-size: 13px;
+            color: #666;
+            line-height: 1.4;
+            cursor: pointer;
+        }
+
+        .checkbox-label a {
+            color: var(--check-green);
+            text-decoration: none;
+        }
+
+        .checkbox-label a:hover {
+            text-decoration: underline;
+        }
+
+       
+        .login-link {
+            text-align: center;
+            margin-top: 20px;
+            font-size: 14px;
+            color: #666;
+        }
+
+        .login-link a {
+            color: var(--check-green);
+            text-decoration: none;
+            font-weight: 500;
+        }
+
+        .login-link a:hover {
+            text-decoration: underline;
+        }
+
+     
+        @media (max-width: 768px) {
+            body {
+                flex-direction: column;
+            }
+            
+            .side-panel {
+                width: 100%;
+                height: 30%;
+                min-height: 150px;
+            }
+            
+            .brand-title {
+                font-size: 32px;
+            }
+            
+            .brand-subtitle {
+                font-size: 14px;
+            }
+            
+            .register-panel {
+                width: 100%;
+                height: 70%;
+                padding: 20px;
+            }
+            
+            .register-panel::before {
+                display: none;
+            }
+
+            .form-header {
+                margin-bottom: 20px;
+            }
+
+            .form-group {
+                margin-bottom: 16px;
+            }
+        }
+
+       
+        .register-form {
+            animation: slideInUp 0.6s ease-out;
+        }
+
+        @keyframes slideInUp {
+            from {
+                opacity: 0;
+                transform: translateY(30px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .form-group {
+            animation: slideInUp 0.6s ease-out;
+            animation-fill-mode: both;
+        }
+
+        .form-group:nth-child(2) { animation-delay: 0.1s; }
+        .form-group:nth-child(3) { animation-delay: 0.2s; }
+        .form-group:nth-child(4) { animation-delay: 0.3s; }
+        .form-group:nth-child(5) { animation-delay: 0.4s; }
+        .checkbox-wrapper { animation: slideInUp 0.6s ease-out 0.5s both; }
+        .register-button { animation: slideInUp 0.6s ease-out 0.6s both; }
+        .login-link { animation: slideInUp 0.6s ease-out 0.7s both; }
+    </style>
+</head>
+<body>
+    <div class="side-panel">
+        <div class="bg-decoration"></div>
+        <div class="brand-section">
+            <h1 class="brand-title">VeriSum</h1>
+            <p class="brand-subtitle">Document Verification & Analysis</p>
+        </div>
+    </div>
+
+    <div class="register-panel">
+        <form class="register-form" method="post" action="/register" id="registerForm">
+            <div class="form-header">
+                <h2 class="form-title">新規登録</h2>
+                <p class="form-subtitle">新しいアカウントを作成してください</p>
+            </div>
+
+            <% if @error %>
+            <div class="error-message">
+                <i class="fa-solid fa-exclamation-triangle"></i>
+                <%= @error %>
+            </div>
+            <% end %>
+
+            <% if @success %>
+            <div class="success-message">
+                <i class="fa-solid fa-check-circle"></i>
+                <%= @success %>
+            </div>
+            <% end %>
+
+            <div class="form-group">
+                <label class="form-label" for="email">メールアドレス</label>
+                <div class="input-wrapper">
+                    <input 
+                        type="email" 
+                        id="email" 
+                        name="email"
+                        class="form-input" 
+                        placeholder="your.email@example.com"
+                        value="<%= params[:email] if params[:email] %>"
+                        required
+                    >
+                    <i class="input-icon fa-regular fa-envelope"></i>
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label class="form-label" for="password">パスワード</label>
+                <div class="input-wrapper">
+                    <input 
+                        type="password" 
+                        id="password" 
+                        name="password"
+                        class="form-input" 
+                        placeholder="8文字以上のパスワード"
+                        required
+                        minlength="8"
+                        oninput="checkPasswordStrength()"
+                    >
+                    <button type="button" class="password-toggle" onclick="togglePassword('password', 'passwordIcon')">
+                        <i class="fa-regular fa-eye" id="passwordIcon"></i>
+                    </button>
+                </div>
+                <div class="password-strength" id="passwordStrength" style="display: none;">
+                    <div class="strength-bar">
+                        <div class="strength-fill" id="strengthFill"></div>
+                    </div>
+                    <div class="strength-text" id="strengthText"></div>
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label class="form-label" for="password_confirm">パスワード（確認）</label>
+                <div class="input-wrapper">
+                    <input 
+                        type="password" 
+                        id="password_confirm" 
+                        name="password_confirm"
+                        class="form-input" 
+                        placeholder="パスワードを再入力"
+                        required
+                        oninput="checkPasswordMatch()"
+                    >
+                    <button type="button" class="password-toggle" onclick="togglePassword('password_confirm', 'passwordConfirmIcon')">
+                        <i class="fa-regular fa-eye" id="passwordConfirmIcon"></i>
+                    </button>
+                </div>
+                <div id="passwordMatch" style="font-size: 12px; margin-top: 4px; display: none;"></div>
+            </div>
+
+            <div class="checkbox-wrapper">
+                <input type="checkbox" id="terms" name="terms" class="checkbox-input" required>
+                <label for="terms" class="checkbox-label">
+                    <a href="/terms" target="_blank">利用規約</a>および<a href="/privacy" target="_blank">プライバシーポリシー</a>に同意します
+                </label>
+            </div>
+
+            <button type="submit" class="register-button" id="registerBtn">
+                <span id="registerText">アカウントを作成</span>
+            </button>
+
+            <div class="login-link">
+                すでにアカウントをお持ちですか？ <a href="/login">ログイン</a>
+            </div>
+        </form>
+    </div>
+
+    <script>
+        // パスワード表示/非表示切り替え
+        function togglePassword(inputId, iconId) {
+            const passwordInput = document.getElementById(inputId);
+            const passwordIcon = document.getElementById(iconId);
+            
+            if (passwordInput.type === 'password') {
+                passwordInput.type = 'text';
+                passwordIcon.className = 'fa-regular fa-eye-slash';
+            } else {
+                passwordInput.type = 'password';
+                passwordIcon.className = 'fa-regular fa-eye';
+            }
+        }
+
+        // パスワード強度チェック
+        function checkPasswordStrength() {
+            const password = document.getElementById('password').value;
+            const strengthDiv = document.getElementById('passwordStrength');
+            const strengthFill = document.getElementById('strengthFill');
+            const strengthText = document.getElementById('strengthText');
+            
+            if (password.length === 0) {
+                strengthDiv.style.display = 'none';
+                return;
+            }
+            
+            strengthDiv.style.display = 'block';
+            
+            let strength = 0;
+            let feedback = [];
+            
+            // 長さチェック
+            if (password.length >= 8) strength += 1;
+            else feedback.push('8文字以上');
+            
+            // 大文字小文字チェック
+            if (/[a-z]/.test(password) && /[A-Z]/.test(password)) strength += 1;
+            else feedback.push('大文字・小文字');
+            
+            // 数字チェック
+            if (/\d/.test(password)) strength += 1;
+            else feedback.push('数字');
+            
+            // 特殊文字チェック
+            if (/[!@#$%^&*(),.?":{}|<>]/.test(password)) strength += 1;
+            else feedback.push('特殊文字');
+            
+            strengthDiv.className = 'password-strength';
+            
+            if (strength <= 1) {
+                strengthDiv.classList.add('strength-weak');
+                strengthText.textContent = '弱い - ' + feedback.join('、') + 'を含めてください';
+            } else if (strength <= 2) {
+                strengthDiv.classList.add('strength-medium');
+                strengthText.textContent = '普通 - ' + feedback.join('、') + 'を追加でより安全';
+            } else {
+                strengthDiv.classList.add('strength-strong');
+                strengthText.textContent = '強い - 安全なパスワードです';
+            }
+        }
+
+        // パスワード一致チェック
+        function checkPasswordMatch() {
+            const password = document.getElementById('password').value;
+            const passwordConfirm = document.getElementById('password_confirm').value;
+            const matchDiv = document.getElementById('passwordMatch');
+            
+            if (passwordConfirm.length === 0) {
+                matchDiv.style.display = 'none';
+                return;
+            }
+            
+            matchDiv.style.display = 'block';
+            
+            if (password === passwordConfirm) {
+                matchDiv.style.color = '#4caf50';
+                matchDiv.innerHTML = '<i class="fa-solid fa-check"></i> パスワードが一致しています';
+            } else {
+                matchDiv.style.color = '#f44336';
+                matchDiv.innerHTML = '<i class="fa-solid fa-times"></i> パスワードが一致しません';
+            }
+        }
+
+        // フォーム送信時のローディング状態
+        document.getElementById('registerForm').addEventListener('submit', function(e) {
+            const password = document.getElementById('password').value;
+            const passwordConfirm = document.getElementById('password_confirm').value;
+            const terms = document.getElementById('terms').checked;
+            
+            // パスワード一致チェック
+            if (password !== passwordConfirm) {
+                e.preventDefault();
+                alert('パスワードが一致しません。');
+                return;
+            }
+            
+            // 利用規約チェック
+            if (!terms) {
+                e.preventDefault();
+                alert('利用規約に同意してください。');
+                return;
+            }
+            
+            const registerBtn = document.getElementById('registerBtn');
+            const registerText = document.getElementById('registerText');
+            
+            registerBtn.classList.add('loading');
+            registerText.style.visibility = 'hidden';
+            registerBtn.disabled = true;
+        });
+
+        // 入力フィールドのフォーカス効果
+        document.querySelectorAll('.form-input').forEach(input => {
+            input.addEventListener('focus', function() {
+                this.parentElement.style.transform = 'translateY(-1px)';
+            });
+            
+            input.addEventListener('blur', function() {
+                this.parentElement.style.transform = 'translateY(0)';
+            });
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,485 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>VeriSum - ログイン</title>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+JP:wght@400;600;700&family=Source+Code+Pro:wght@300;400;500&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css">
+    <style>
+        :root {
+            --sidebar-bg: #3a3a3a;
+            --main-bg: #fcfdfd;
+            --gutter-bg: #eff7f5;
+            --text-main: #333333;
+            --accent-teal: #a8cbc7;
+            --check-green: #4cb6ac;
+            --border-light: #e0e0e0;
+            --font-serif: 'Noto Serif JP', serif;
+            --font-mono: 'Source Code Pro', monospace;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: var(--font-serif);
+            height: 100vh;
+            display: flex;
+            overflow: hidden;
+            background: linear-gradient(135deg, var(--gutter-bg) 0%, var(--main-bg) 50%);
+        }
+
+        /* 左側パネル - デザイン参考要素 */
+        .side-panel {
+            width: 45%;
+            background: #5f7a77;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            position: relative;
+            color: #ececec;
+        }
+
+        .brand-section {
+            text-align: center;
+            z-index: 2;
+        }
+
+        .brand-title {
+            font-size: 48px;
+            font-weight: 700;
+            color: #fff;
+            margin-bottom: 20px;
+            letter-spacing: 2px;
+        }
+
+        .brand-subtitle {
+            font-size: 16px;
+            color: var(--accent-teal);
+            font-weight: 400;
+            opacity: 0.9;
+            letter-spacing: 1px;
+        }
+
+        /* 背景装飾要素 */
+        .bg-decoration {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+        }
+
+        .bg-decoration::before {
+            content: '';
+            position: absolute;
+            top: -50%;
+            right: -20%;
+            width: 400px;
+            height: 400px;
+            background: linear-gradient(135deg, var(--accent-teal) 0%, transparent 70%);
+            border-radius: 50%;
+            opacity: 0.1;
+            animation: float 20s ease-in-out infinite;
+        }
+
+        .bg-decoration::after {
+            content: '';
+            position: absolute;
+            bottom: -30%;
+            left: -10%;
+            width: 300px;
+            height: 300px;
+            background: linear-gradient(45deg, var(--check-green) 0%, transparent 70%);
+            border-radius: 50%;
+            opacity: 0.08;
+            animation: float 15s ease-in-out infinite reverse;
+        }
+
+        @keyframes float {
+            0%, 100% { transform: translateY(0px) rotate(0deg); }
+            50% { transform: translateY(-20px) rotate(180deg); }
+        }
+
+      
+        .login-panel {
+            width: 55%;
+            background: var(--main-bg);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+            padding: 40px;
+        }
+
+   
+        .login-panel::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 50px;
+            bottom: 0;
+            width: 1px;
+            background: var(--border-light);
+            opacity: 0.3;
+        }
+
+        .login-form {
+            width: 100%;
+            max-width: 400px;
+            position: relative;
+        }
+
+        .form-header {
+            margin-bottom: 40px;
+            text-align: center;
+        }
+
+        .form-title {
+            font-size: 28px;
+            font-weight: 600;
+            color: var(--text-main);
+            margin-bottom: 8px;
+        }
+
+        .form-subtitle {
+            font-size: 14px;
+            color: #666;
+            font-weight: 400;
+        }
+
+        .form-group {
+            margin-bottom: 24px;
+            position: relative;
+        }
+
+        .form-label {
+            display: block;
+            font-size: 13px;
+            color: var(--text-main);
+            margin-bottom: 8px;
+            font-weight: 500;
+            letter-spacing: 0.5px;
+        }
+
+        .form-input {
+            width: 100%;
+            padding: 12px 16px;
+            border: 1.5px solid var(--border-light);
+            border-radius: 8px;
+            font-size: 15px;
+            font-family: var(--font-serif);
+            background: #fff;
+            transition: all 0.2s ease;
+            outline: none;
+        }
+
+        .form-input:focus {
+            border-color: var(--accent-teal);
+            box-shadow: 0 0 0 3px rgba(168, 203, 199, 0.1);
+            transform: translateY(-1px);
+        }
+
+        .form-input::placeholder {
+            color: #999;
+            font-size: 14px;
+        }
+
+        .login-button {
+            width: 100%;
+            padding: 14px;
+            background: var(--check-green);
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 15px;
+            font-weight: 600;
+            font-family: var(--font-serif);
+            cursor: pointer;
+            transition: all 0.2s ease;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .login-button:hover {
+            background: #3a9d93;
+            transform: translateY(-2px);
+            box-shadow: 0 8px 25px rgba(76, 182, 172, 0.3);
+        }
+
+        .login-button:active {
+            transform: translateY(0);
+        }
+
+       
+        .login-button.loading {
+            pointer-events: none;
+            background: #ccc;
+        }
+
+        .login-button.loading::after {
+            content: '';
+            position: absolute;
+            width: 16px;
+            height: 16px;
+            border: 2px solid transparent;
+            border-top: 2px solid white;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+        }
+
+        @keyframes spin {
+            0% { transform: translate(-50%, -50%) rotate(0deg); }
+            100% { transform: translate(-50%, -50%) rotate(360deg); }
+        }
+
+      
+        .form-input:focus + .input-icon {
+            color: var(--accent-teal);
+        }
+
+    
+        .input-wrapper {
+            position: relative;
+        }
+
+        .input-icon {
+            position: absolute;
+            right: 16px;
+            top: 50%;
+            transform: translateY(-50%);
+            color: #ccc;
+            font-size: 14px;
+            transition: color 0.2s ease;
+            pointer-events: none;
+        }
+
+    
+        .password-toggle {
+            position: absolute;
+            right: 16px;
+            top: 50%;
+            transform: translateY(-50%);
+            background: none;
+            border: none;
+            color: #999;
+            cursor: pointer;
+            padding: 4px;
+            border-radius: 4px;
+            transition: color 0.2s ease;
+        }
+
+        .password-toggle:hover {
+            color: var(--accent-teal);
+        }
+
+    
+        .error-message {
+            background: #ffebee;
+            color: #c62828;
+            padding: 12px 16px;
+            border-radius: 6px;
+            border-left: 4px solid #c62828;
+            margin-bottom: 20px;
+            font-size: 14px;
+            animation: slideInDown 0.3s ease;
+        }
+
+        @keyframes slideInDown {
+            from {
+                opacity: 0;
+                transform: translateY(-10px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+    
+        @media (max-width: 768px) {
+            body {
+                flex-direction: column;
+            }
+            
+            .side-panel {
+                width: 100%;
+                height: 40%;
+                min-height: 200px;
+            }
+            
+            .brand-title {
+                font-size: 36px;
+            }
+            
+            .login-panel {
+                width: 100%;
+                height: 60%;
+                padding: 20px;
+            }
+            
+            .login-panel::before {
+                display: none;
+            }
+        }
+
+       
+        .login-form {
+            animation: slideInUp 0.6s ease-out;
+        }
+
+        @keyframes slideInUp {
+            from {
+                opacity: 0;
+                transform: translateY(30px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .form-group {
+            animation: slideInUp 0.6s ease-out;
+            animation-fill-mode: both;
+        }
+
+        .form-group:nth-child(1) { animation-delay: 0.1s; }
+        .form-group:nth-child(2) { animation-delay: 0.2s; }
+        .form-group:nth-child(3) { animation-delay: 0.3s; }
+        .login-button { animation: slideInUp 0.6s ease-out 0.4s both; }
+
+        .signup-link {
+    margin-top: 24px;
+    text-align: center;
+    font-size: 14px;
+    color: #666;
+}
+
+.signup-link a {
+    color: var(--check-green);
+    text-decoration: none;
+    font-weight: 600;
+    margin-left: 4px;
+}
+
+.signup-link a:hover {
+    text-decoration: underline;
+}
+
+    </style>
+</head>
+<body>
+    <div class="side-panel">
+        <div class="bg-decoration"></div>
+        <div class="brand-section">
+            <h1 class="brand-title">VeriSum</h1>
+            <p class="brand-subtitle">Document Verification & Analysis</p>
+        </div>
+    </div>
+
+    <div class="login-panel">
+        <form class="login-form" method="post" action="/login">
+            <div class="form-header">
+                <h2 class="form-title">ログイン</h2>
+                <p class="form-subtitle">アカウントにサインインしてください</p>
+            </div>
+
+            <% if @error %>
+            <div class="error-message">
+                <i class="fa-solid fa-exclamation-triangle"></i>
+                <%= @error %>
+            </div>
+            <% end %>
+
+            <div class="form-group">
+                <label class="form-label" for="email">メールアドレス</label>
+                <div class="input-wrapper">
+                    <input 
+                        type="email" 
+                        id="email" 
+                        name="email"
+                        class="form-input" 
+                        placeholder="your.email@example.com"
+                        value="<%= params[:email] if params[:email] %>"
+                        required
+                    >
+                    <i class="input-icon fa-regular fa-envelope"></i>
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label class="form-label" for="password">パスワード</label>
+                <div class="input-wrapper">
+                    <input 
+                        type="password" 
+                        id="password" 
+                        name="password"
+                        class="form-input" 
+                        placeholder="パスワードを入力"
+                        required
+                    >
+                    <button type="button" class="password-toggle" onclick="togglePassword()">
+                        <i class="fa-regular fa-eye" id="passwordIcon"></i>
+                    </button>
+                </div>
+            </div>
+
+            <button type="submit" class="login-button" id="loginBtn">
+                <span id="loginText">ログイン</span>
+            </button>
+            <div class="signup-link">
+                アカウントをお持ちでない方は
+                <a href="/register">新規登録はこちら</a>
+            </div>
+
+        </form>
+    </div>
+
+    <script>
+        // パスワード表示/非表示切り替え
+        function togglePassword() {
+            const passwordInput = document.getElementById('password');
+            const passwordIcon = document.getElementById('passwordIcon');
+            
+            if (passwordInput.type === 'password') {
+                passwordInput.type = 'text';
+                passwordIcon.className = 'fa-regular fa-eye-slash';
+            } else {
+                passwordInput.type = 'password';
+                passwordIcon.className = 'fa-regular fa-eye';
+            }
+        }
+
+        // フォーム送信時のローディング状態
+        document.getElementById('loginForm').addEventListener('submit', function() {
+            const loginBtn = document.getElementById('loginBtn');
+            const loginText = document.getElementById('loginText');
+            
+            loginBtn.classList.add('loading');
+            loginText.style.visibility = 'hidden';
+            loginBtn.disabled = true;
+        });
+
+        // 入力フィールドのフォーカス効果
+        document.querySelectorAll('.form-input').forEach(input => {
+            input.addEventListener('focus', function() {
+                this.parentElement.style.transform = 'translateY(-1px)';
+            });
+            
+            input.addEventListener('blur', function() {
+                this.parentElement.style.transform = 'translateY(0)';
+            });
+        });
+    </script>
+</body>
+</html>
