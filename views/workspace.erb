@@ -139,7 +139,72 @@
             cursor: pointer;
         }
 
+        .text-col.with-actions {
+            position: relative;
+        }
+
+        .text-col.actions-inline {
+            padding-right: 100px;
+        }
+
         .section-title { font-size: 20px; font-weight: 700; margin: 30px 0 20px 0; }
+
+        /* アクション */
+        .action-bar {
+            display: flex;
+            justify-content: flex-end;
+            align-items: center;
+            gap: 12px;
+            margin-top: 8px;
+            color: #888;
+            font-size: 13px;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.15s ease;
+        }
+        .action-bar.inline {
+            position: absolute;
+            right: 12px;
+            bottom: 8px;
+            margin-top: 0;
+        }
+        .action-bar button {
+            border: none;
+            background: transparent;
+            color: inherit;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            padding: 2px 4px;
+            font-family: var(--font-serif);
+            font-size: 13px;
+        }
+        .action-bar button:hover { color: var(--check-green); }
+        .action-bar .btn-copy { color: #888; }
+        .action-bar .btn-copy:hover { color: var(--check-green); }
+
+        .row:hover .action-bar,
+        .row.highlight .action-bar {
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+        /* 切り取り線 */
+        .separator { display: flex; align-items: center; margin: 20px 0; }
+        .sep-line { flex: 1; border: none; border-top: 1px solid #e0e0e0; margin-right: 12px; }
+        .copy-all-btn {
+            border: none;
+            background: transparent;
+            color: #999;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-family: var(--font-serif);
+            font-size: 12px;
+        }
+        .copy-all-btn:hover { color: var(--check-green); }
 
         /* アイコン類 */
         .status-circle { 
@@ -225,9 +290,50 @@
             box-shadow: 0 4px 15px rgba(0,0,0,0.1);
             pointer-events: auto;
         }
+        .qa-context {
+            max-width: 800px;
+            margin: 0 auto 10px;
+            background: #f7f9f8;
+            border: 1px solid #d8e4e1;
+            border-radius: 10px;
+            padding: 8px 12px;
+            display: none;
+            align-items: flex-start;
+            gap: 10px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.08);
+            pointer-events: auto;
+        }
+        .qa-context-label {
+            font-size: 11px;
+            font-weight: 600;
+            color: #5a6d6a;
+            white-space: nowrap;
+            margin-top: 2px;
+        }
+        .qa-context-text {
+            font-size: 13px;
+            color: #333;
+            line-height: 1.5;
+            white-space: pre-wrap;
+            flex: 1;
+            max-height: 120px;
+            overflow-y: auto;
+        }
+        .qa-context-clear {
+            border: none;
+            background: transparent;
+            color: #7a8d8a;
+            cursor: pointer;
+            font-size: 16px;
+            line-height: 1;
+            padding: 0 2px;
+        }
+        .qa-context-clear:hover { color: var(--warn-red); }
         .search-wrapper input { flex: 1; border: none; padding: 10px; outline: none; font-family: var(--font-serif); font-size: 14px; }
         .send-btn { background: #9bb1ae; color: #fff; border: none; width: 32px; height: 32px; border-radius: 8px; cursor: pointer; transition: background 0.2s; }
         .send-btn:hover { background: var(--check-green); }
+        .send-btn.active { background: var(--check-green); }
+        .send-btn:disabled { background: #c7d2cf; cursor: not-allowed; }
 
         /* PDFパネル */
         .pdf-panel { 
@@ -281,6 +387,37 @@
             mix-blend-mode: multiply; 
             pointer-events: none;
             border-radius: 2px;
+        }
+
+        /* ★追加：選択ハイライト */
+        .selection-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 998;
+        }
+
+        .selection-rect {
+            position: absolute;
+            background: rgba(120, 180, 255, 0.4);
+            border-radius: 2px;
+            pointer-events: none;
+        }
+
+        .selection-action {
+            position: absolute;
+            z-index: 1002;
+            background: var(--check-green);
+            color: #fff;
+            border: none;
+            padding: 6px 10px;
+            border-radius: 999px;
+            font-size: 12px;
+            cursor: pointer;
+            box-shadow: 0 6px 16px rgba(0,0,0,0.2);
         }
 
         /* リサイズハンドル */
@@ -351,9 +488,14 @@
         </div>
 
         <div class="input-area">
+            <div class="qa-context" id="qa-context">
+                <div class="qa-context-label">コンテキスト</div>
+                <div class="qa-context-text" id="qa-context-text"></div>
+                <button type="button" class="qa-context-clear" id="qa-context-clear" title="コンテキストをクリア">×</button>
+            </div>
             <div class="search-wrapper">
-                <input type="text" placeholder="PDFについて質問">
-                <button class="send-btn"><i class="fa-solid fa-arrow-up"></i></button>
+                <input type="text" id="qa-input" placeholder="PDFについて質問">
+                <button class="send-btn" id="qa-send"><i class="fa-solid fa-arrow-up"></i></button>
             </div>
         </div>
     </main>
@@ -381,10 +523,14 @@ let globalSentences = []; // PDF解析で抽出された全文（items付き）
 let sentenceIdMap = new Map(); // DB番号(1,2,3) → globalSentencesのインデックスのマップ
 let summaryData = null;
 let verificationData = null;
+let qaItems = new Map();
+let selectionState = null;
+let pendingQaContext = null;
+let selectionActionButton = null;
 let globalViewports = []; // ページごとのViewport
 let globalDisplayScale = 1.0;
 let isHighlightLocked = false;
-let lockedSummaryIndex = null;
+let lockedRowKey = null;
 
 // アップロード画面にリセット
 function resetToUpload() {
@@ -395,7 +541,10 @@ function resetToUpload() {
     document.getElementById('summary-content').innerHTML = '';
     globalSentences = [];
     dbSentences = {};
+    qaItems.clear();
+    clearSelectionState();
     clearHighlightLock();
+    clearQaContext();
 }
 
 // ログアウト
@@ -734,6 +883,198 @@ async function startVerification() {
     }
 }
 
+function createStatusCircle(trust) {
+    const statusCircle = document.createElement('div');
+    if (trust === 3) {
+        statusCircle.className = 'status-circle status-check';
+        statusCircle.innerHTML = '<i class="fa-solid fa-check"></i>';
+    } else if (trust === 2) {
+        statusCircle.className = 'status-circle status-info';
+        statusCircle.textContent = '?';
+    } else if (trust === 1) {
+        statusCircle.className = 'status-circle status-warn';
+        statusCircle.textContent = '?';
+    } else {
+        statusCircle.className = 'status-circle status-none';
+    }
+    return statusCircle;
+}
+
+function buildRowKey(source, sourceId, index) {
+    return `${source}:${sourceId}:${index}`;
+}
+
+function escapeHtml(value) {
+    const text = value == null ? '' : String(value);
+    return text
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
+
+function copyTextToClipboard(text) {
+    if (!text) return;
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).catch(() => {});
+        return;
+    }
+    const textarea = document.createElement('textarea');
+    textarea.value = text;
+    textarea.style.position = 'fixed';
+    textarea.style.top = '-1000px';
+    document.body.appendChild(textarea);
+    textarea.focus();
+    textarea.select();
+    try {
+        document.execCommand('copy');
+    } catch (error) {
+        console.warn('Copy failed:', error);
+    } finally {
+        textarea.remove();
+    }
+}
+
+function getReferenceIdsForRow(row) {
+    const itemIndex = parseInt(row.dataset.itemIndex, 10);
+    const source = row.dataset.source;
+    const qaId = row.dataset.qaId;
+    let referenceItems = null;
+
+    if (source === 'summary') {
+        referenceItems = summaryData && summaryData.reference ? summaryData.reference : null;
+    } else if (source === 'qa') {
+        const qa = qaItems.get(parseInt(qaId, 10));
+        referenceItems = qa && qa.answer && qa.answer.reference ? qa.answer.reference : null;
+    }
+
+    if (!referenceItems || !referenceItems[itemIndex]) {
+        return [];
+    }
+
+    const referenceItem = referenceItems[itemIndex];
+    const summaryId = Object.keys(referenceItem)[0];
+    const originalSentenceIds = referenceItem[summaryId];
+    return Array.isArray(originalSentenceIds) ? originalSentenceIds : [];
+}
+
+function buildActionBar(row, text) {
+    const actionBar = document.createElement('div');
+    actionBar.className = 'action-bar';
+
+    const askButton = document.createElement('button');
+    askButton.type = 'button';
+    askButton.className = 'btn-ask';
+    askButton.innerHTML = '<i class="fa-solid fa-reply fa-flip-horizontal"></i> 質問する';
+    askButton.addEventListener('click', event => {
+        event.stopPropagation();
+        const qaInput = document.getElementById('qa-input');
+        if (!qaInput) return;
+
+        const contextText = (text || '').toString().trim();
+        const contextIds = getReferenceIdsForRow(row);
+        setQaContext(contextText, contextIds);
+
+        qaInput.focus();
+    });
+
+    const copyButton = document.createElement('button');
+    copyButton.type = 'button';
+    copyButton.className = 'btn-copy';
+    copyButton.title = 'コピー';
+    copyButton.innerHTML = '<i class="fa-regular fa-copy"></i>';
+    copyButton.addEventListener('click', event => {
+        event.stopPropagation();
+        copyTextToClipboard(text);
+    });
+
+    actionBar.appendChild(askButton);
+    actionBar.appendChild(copyButton);
+    return actionBar;
+}
+
+function updateActionBarLayout(textCol) {
+    if (!textCol) return;
+    const actionBar = textCol.querySelector('.action-bar');
+    if (!actionBar) return;
+
+    const textNode = Array.from(textCol.childNodes).find(node => node.nodeType === Node.TEXT_NODE);
+    if (!textNode) {
+        textCol.classList.remove('actions-inline');
+        actionBar.classList.remove('inline');
+        return;
+    }
+
+    const range = document.createRange();
+    range.selectNodeContents(textNode);
+    const rects = range.getClientRects();
+    if (!rects.length) {
+        textCol.classList.remove('actions-inline');
+        actionBar.classList.remove('inline');
+        return;
+    }
+
+    // Default to inline, then fallback to below if it overlaps the last line.
+    textCol.classList.add('actions-inline');
+    actionBar.classList.add('inline');
+
+    const lastRect = rects[rects.length - 1];
+    const actionRect = actionBar.getBoundingClientRect();
+    const overlap = actionRect.left < (lastRect.right + 8);
+
+    if (overlap) {
+        textCol.classList.remove('actions-inline');
+        actionBar.classList.remove('inline');
+    }
+}
+
+function updateAllActionBars() {
+    document.querySelectorAll('.text-col.with-actions').forEach(textCol => {
+        updateActionBarLayout(textCol);
+    });
+}
+
+function buildSummaryCopyText() {
+    if (!summaryData || !summaryData.summary) return '';
+    return summaryData.summary.map(item => {
+        const key = Object.keys(item)[0];
+        return item[key];
+    }).join('\n');
+}
+
+function buildQaCopyText(qa) {
+    const lines = [];
+    if (qa && qa.question) {
+        lines.push(`Q: ${qa.question}`);
+    }
+    if (qa && qa.answer && qa.answer.summary) {
+        qa.answer.summary.forEach(item => {
+            const key = Object.keys(item)[0];
+            lines.push(item[key]);
+        });
+    }
+    return lines.join('\n');
+}
+
+function getSummaryItem(index) {
+    if (verificationData && verificationData.summary && verificationData.summary[index]) {
+        return verificationData.summary[index];
+    }
+    if (summaryData && summaryData.summary && summaryData.summary[index]) {
+        return summaryData.summary[index];
+    }
+    return null;
+}
+
+function getQaItem(qaId, index) {
+    const qa = qaItems.get(parseInt(qaId, 10));
+    if (!qa || !qa.answer || !qa.answer.summary) {
+        return null;
+    }
+    return qa.answer.summary[index] || null;
+}
+
 // ★修正：要約表示（正しいデータ構造対応）
 function displaySummary(data) {
     const content = document.getElementById('summary-content');
@@ -747,30 +1088,20 @@ function displaySummary(data) {
         const row = document.createElement('div');
         row.className = 'row';
         row.dataset.summaryId = sentenceId;
-        row.dataset.summaryIndex = index; // ★追加：要約文のインデックス
+        row.dataset.itemIndex = index;
+        row.dataset.source = 'summary';
+        row.dataset.rowKey = buildRowKey('summary', 'summary', index);
         
         const gutterCol = document.createElement('div');
         gutterCol.className = 'gutter-col';
         
-        const statusCircle = document.createElement('div');
-        const trust = summaryItem.trust;
-        if (trust === 3) {
-            statusCircle.className = 'status-circle status-check';
-            statusCircle.innerHTML = '<i class="fa-solid fa-check"></i>';
-        } else if (trust === 2) {
-            statusCircle.className = 'status-circle status-info';
-            statusCircle.textContent = '?';
-        } else if (trust === 1) {
-            statusCircle.className = 'status-circle status-warn';
-            statusCircle.textContent = '?';
-        } else {
-            statusCircle.className = 'status-circle status-none';
-        }
+        const statusCircle = createStatusCircle(summaryItem.trust);
         gutterCol.appendChild(statusCircle);
 
         const textCol = document.createElement('div');
-        textCol.className = 'text-col';
+        textCol.className = 'text-col with-actions';
         textCol.textContent = sentenceText;
+        textCol.appendChild(buildActionBar(row, sentenceText));
 
         row.appendChild(gutterCol);
         row.appendChild(textCol);
@@ -782,11 +1113,176 @@ function displaySummary(data) {
 
         content.appendChild(row);
     });
+
+    appendSummaryCopyFooter();
+    renderQaSections();
+    requestAnimationFrame(updateAllActionBars);
+}
+
+function buildAnswerRow(answerItem, index, qaId) {
+    const sentenceId = Object.keys(answerItem)[0];
+    const sentenceText = answerItem[sentenceId];
+
+    const row = document.createElement('div');
+    row.className = 'row';
+    row.dataset.source = 'qa';
+    row.dataset.qaId = qaId;
+    row.dataset.itemIndex = index;
+    row.dataset.rowKey = buildRowKey('qa', qaId, index);
+
+    const gutterCol = document.createElement('div');
+    gutterCol.className = 'gutter-col';
+    const statusCircle = createStatusCircle(answerItem.trust);
+    gutterCol.appendChild(statusCircle);
+
+    const textCol = document.createElement('div');
+    textCol.className = 'text-col with-actions';
+    textCol.textContent = sentenceText;
+    textCol.appendChild(buildActionBar(row, sentenceText));
+
+    row.appendChild(gutterCol);
+    row.appendChild(textCol);
+
+    row.addEventListener('mouseenter', () => handleRowHover(row));
+    row.addEventListener('mouseleave', () => handleRowLeave(row));
+    row.addEventListener('click', () => handleRowClick(row));
+
+    return row;
+}
+
+function appendQaSection(qa) {
+    const content = document.getElementById('summary-content');
+    if (!content) return;
+
+    const existing = document.getElementById(`qa-section-${qa.id}`);
+    if (existing) {
+        existing.remove();
+    }
+
+    const section = document.createElement('div');
+    section.className = 'qa-section';
+    section.id = `qa-section-${qa.id}`;
+    section.dataset.qaId = qa.id;
+
+    const header = document.createElement('div');
+    header.className = 'summary-header qa-header';
+    header.innerHTML = `
+        <div class="gutter-col summary-gutter"></div>
+        <div class="summary-title-col">
+            <h1 class="section-title">Q：${escapeHtml(qa.question)}</h1>
+        </div>
+    `;
+
+    const answerContainer = document.createElement('div');
+    answerContainer.className = 'qa-answer';
+
+    if (qa.answer && qa.answer.summary) {
+        qa.answer.summary.forEach((answerItem, index) => {
+            const row = buildAnswerRow(answerItem, index, qa.id);
+            answerContainer.appendChild(row);
+        });
+    }
+
+    section.appendChild(header);
+    section.appendChild(answerContainer);
+    appendQaCopyFooter(section, qa);
+    content.appendChild(section);
+    requestAnimationFrame(updateAllActionBars);
+}
+
+function renderQaSections() {
+    const content = document.getElementById('summary-content');
+    if (!content) return;
+
+    content.querySelectorAll('.qa-section').forEach(section => section.remove());
+    qaItems.forEach(qa => appendQaSection(qa));
+}
+
+function appendSummaryCopyFooter() {
+    const content = document.getElementById('summary-content');
+    if (!content) return;
+
+    const existing = content.querySelector('.summary-copy-footer');
+    if (existing) {
+        existing.remove();
+    }
+
+    if (!summaryData || !summaryData.summary || summaryData.summary.length === 0) {
+        return;
+    }
+
+    const row = document.createElement('div');
+    row.className = 'row summary-copy-footer';
+
+    const gutterCol = document.createElement('div');
+    gutterCol.className = 'gutter-col';
+
+    const textCol = document.createElement('div');
+    textCol.className = 'text-col';
+
+    const separator = document.createElement('div');
+    separator.className = 'separator';
+
+    const line = document.createElement('hr');
+    line.className = 'sep-line';
+
+    const copyBtn = document.createElement('button');
+    copyBtn.type = 'button';
+    copyBtn.className = 'copy-all-btn';
+    copyBtn.innerHTML = '<i class="fa-regular fa-copy"></i> 全体をコピー';
+    copyBtn.addEventListener('click', event => {
+        event.stopPropagation();
+        copyTextToClipboard(buildSummaryCopyText());
+    });
+
+    separator.appendChild(line);
+    separator.appendChild(copyBtn);
+    textCol.appendChild(separator);
+    row.appendChild(gutterCol);
+    row.appendChild(textCol);
+    content.appendChild(row);
+}
+
+function appendQaCopyFooter(section, qa) {
+    if (!qa || !qa.answer || !qa.answer.summary || qa.answer.summary.length === 0) {
+        return;
+    }
+
+    const row = document.createElement('div');
+    row.className = 'row qa-copy-footer';
+
+    const gutterCol = document.createElement('div');
+    gutterCol.className = 'gutter-col';
+
+    const textCol = document.createElement('div');
+    textCol.className = 'text-col';
+
+    const separator = document.createElement('div');
+    separator.className = 'separator';
+
+    const line = document.createElement('hr');
+    line.className = 'sep-line';
+
+    const copyBtn = document.createElement('button');
+    copyBtn.type = 'button';
+    copyBtn.className = 'copy-all-btn';
+    copyBtn.innerHTML = '<i class="fa-regular fa-copy"></i> 全体をコピー';
+    copyBtn.addEventListener('click', event => {
+        event.stopPropagation();
+        copyTextToClipboard(buildQaCopyText(qa));
+    });
+
+    separator.appendChild(line);
+    separator.appendChild(copyBtn);
+    textCol.appendChild(separator);
+    row.appendChild(gutterCol);
+    row.appendChild(textCol);
+    section.appendChild(row);
 }
 
 // ガーターローディング表示
-function showGutterLoading() {
-    const rows = document.querySelectorAll('.row');
+function showGutterLoading(selector) {
+    const rows = document.querySelectorAll(selector || '.row[data-source="summary"]');
     rows.forEach(row => {
         row.classList.add('gutter-loading');
         const statusCircle = row.querySelector('.status-circle');
@@ -797,7 +1293,7 @@ function showGutterLoading() {
 
 // ★完全修正：検証結果表示（順次アニメーション付き）
 function displayVerificationResults() {
-    const rows = document.querySelectorAll('.row');
+    const rows = document.querySelectorAll('.row[data-source="summary"]');
     
     console.log('検証結果表示開始（順次アニメーション）');
     console.log('verificationData.summary:', verificationData.summary);
@@ -815,52 +1311,63 @@ function displayVerificationResults() {
             if (row) {
                 row.classList.remove('gutter-loading');
                 const statusCircle = row.querySelector('.status-circle');
-                
-                // trust値に応じて色と記号を設定
-                if (trust === 3) {
-                    // 緑色 + チェックマーク
-                    statusCircle.className = 'status-circle status-check';
-                    statusCircle.innerHTML = '<i class="fa-solid fa-check"></i>';
-                } else if (trust === 2) {
-                    // 黄色 + ?マーク
-                    statusCircle.className = 'status-circle status-info';
-                    statusCircle.textContent = '?';
-                } else if (trust === 1) {
-                    // 赤色 + ?マーク
-                    statusCircle.className = 'status-circle status-warn';
-                    statusCircle.textContent = '?';
-                }
+                const newCircle = createStatusCircle(trust);
+                statusCircle.replaceWith(newCircle);
                 
                 // アニメーション効果を追加
-                statusCircle.style.transform = 'scale(1.2)';
+                newCircle.style.transform = 'scale(1.2)';
                 setTimeout(() => {
-                    statusCircle.style.transform = 'scale(1.0)';
+                    newCircle.style.transform = 'scale(1.0)';
                 }, 200);
             }
         }, index * 300); // 300ms間隔で順次表示
     });
 }
 
+function showQaGutterLoading(qaId) {
+    showGutterLoading(`.row[data-source="qa"][data-qa-id="${qaId}"]`);
+}
+
+function displayQaVerification(qa) {
+    const rows = document.querySelectorAll(`.row[data-source="qa"][data-qa-id="${qa.id}"]`);
+    if (!qa.answer || !qa.answer.summary) {
+        return;
+    }
+
+    qa.answer.summary.forEach((answerItem, index) => {
+        const row = rows[index];
+        if (!row) return;
+        row.classList.remove('gutter-loading');
+        const statusCircle = row.querySelector('.status-circle');
+        const newCircle = createStatusCircle(answerItem.trust);
+        statusCircle.replaceWith(newCircle);
+    });
+}
+
 // ★完全修正：ポップアップ表示（正確なデータ構造対応）
 function showPopup(row) {
     const textCol = row.querySelector('.text-col');
-    const summaryIndex = parseInt(row.dataset.summaryIndex);
-    
-    // verificationDataがあれば優先、なければsummaryDataからtrustを取得
-    let trust = 1;
-    if (verificationData && verificationData.summary && verificationData.summary[summaryIndex]) {
-        const verifiedItem = verificationData.summary[summaryIndex];
-        trust = verifiedItem.trust || 1;
-    } else if (summaryData && summaryData.summary && summaryData.summary[summaryIndex]) {
-        const summaryItem = summaryData.summary[summaryIndex];
-        trust = summaryItem.trust || 1;
+    const itemIndex = parseInt(row.dataset.itemIndex, 10);
+    const source = row.dataset.source;
+
+    let item = null;
+    if (source === 'summary') {
+        item = getSummaryItem(itemIndex);
+    } else if (source === 'qa') {
+        item = getQaItem(row.dataset.qaId, itemIndex);
     }
-    
+    if (!item) {
+        return;
+    }
+
+    const trust = item.trust || 0;
+    if (trust !== 1 && trust !== 2) {
+        return;
+    }
+
     let popupTitle = '';
     let popupIcon = '';
-    if (trust === 3) {
-        return;
-    } else if (trust === 2) {
+    if (trust === 2) {
         popupTitle = '中程度の信頼度';
         popupIcon = '<div class="status-circle status-info" style="width:16px; height:16px; font-size:10px;">?</div>';
     } else if (trust === 1){
@@ -868,13 +1375,7 @@ function showPopup(row) {
         popupIcon = '<div class="status-circle status-warn" style="width:16px; height:16px; font-size:10px;">?</div>';
     }
 
-    let reasonText = '';
-    if (verificationData && verificationData.summary && verificationData.summary[summaryIndex]) {
-        reasonText = verificationData.summary[summaryIndex].reason || '';
-    }
-    if (!reasonText && summaryData && summaryData.summary && summaryData.summary[summaryIndex]) {
-        reasonText = summaryData.summary[summaryIndex].reason || '';
-    }
+    let reasonText = item.reason || '';
     if (!reasonText) {
         reasonText = textCol.textContent || '';
     }
@@ -898,12 +1399,12 @@ function showPopup(row) {
 
 // ★完全修正：正確なデータ構造でハイライト機能を実装
 function handleRowHover(row) {
-    const summaryIndex = parseInt(row.dataset.summaryIndex);
-    if (isHighlightLocked && lockedSummaryIndex !== summaryIndex) {
+    const rowKey = row.dataset.rowKey;
+    if (isHighlightLocked && lockedRowKey !== rowKey) {
         return;
     }
 
-    applyHighlightForRow(row, summaryIndex);
+    applyHighlightForRow(row);
 }
 
 // 行ホバー離脱処理（ハイライトクリア）
@@ -918,20 +1419,20 @@ function handleRowLeave(row) {
 
 // 行クリック処理
 function handleRowClick(row) {
-    const summaryIndex = parseInt(row.dataset.summaryIndex);
-    if (isHighlightLocked && lockedSummaryIndex !== summaryIndex) {
+    const rowKey = row.dataset.rowKey;
+    if (isHighlightLocked && lockedRowKey !== rowKey) {
         clearHighlightLock();
         return;
     }
 
     isHighlightLocked = true;
-    lockedSummaryIndex = summaryIndex;
+    lockedRowKey = rowKey;
 
     document.querySelectorAll('.row.highlight').forEach(highlightedRow => {
         highlightedRow.classList.remove('highlight');
     });
 
-    applyHighlightForRow(row, summaryIndex);
+    applyHighlightForRow(row);
 
     const existingPopup = row.querySelector('.popup');
     if (existingPopup) {
@@ -943,20 +1444,31 @@ function handleRowClick(row) {
 
 function clearHighlightLock() {
     isHighlightLocked = false;
-    lockedSummaryIndex = null;
+    lockedRowKey = null;
     document.querySelectorAll('.row.highlight').forEach(highlightedRow => {
         highlightedRow.classList.remove('highlight');
     });
     clearAllHighlights();
 }
 
-function applyHighlightForRow(row, summaryIndex) {
+function applyHighlightForRow(row) {
+    const itemIndex = parseInt(row.dataset.itemIndex, 10);
+    const source = row.dataset.source;
+    const qaId = row.dataset.qaId;
     row.classList.add('highlight');
-    console.log('ハイライト開始 - summaryIndex:', summaryIndex);
+    console.log('ハイライト開始 - itemIndex:', itemIndex);
     
     // summaryData.reference配列から該当インデックスの参照データを取得
-    if (summaryData && summaryData.reference && summaryData.reference[summaryIndex]) {
-        const referenceItem = summaryData.reference[summaryIndex];
+    let referenceItems = null;
+    if (source === 'summary') {
+        referenceItems = summaryData && summaryData.reference ? summaryData.reference : null;
+    } else if (source === 'qa') {
+        const qa = qaItems.get(parseInt(qaId, 10));
+        referenceItems = qa && qa.answer && qa.answer.reference ? qa.answer.reference : null;
+    }
+
+    if (referenceItems && referenceItems[itemIndex]) {
+        const referenceItem = referenceItems[itemIndex];
         console.log('参照アイテム:', referenceItem);
         
         // referenceItemは {1: [1,7,34]} 形式
@@ -969,7 +1481,7 @@ function applyHighlightForRow(row, summaryIndex) {
             highlightOriginalSentences(originalSentenceIds);
         }
     } else {
-        console.warn('参照データが見つかりません:', summaryIndex);
+        console.warn('参照データが見つかりません:', itemIndex);
     }
 }
 
@@ -1158,6 +1670,504 @@ function clearAllHighlights() {
     });
 }
 
+function getPageRenderContext(pageNumber) {
+    const pageContainer = document.querySelector(`.pdf-page-container[data-page-number="${pageNumber}"]`);
+    if (!pageContainer) return null;
+
+    const canvas = pageContainer.querySelector('canvas');
+    const baseViewport = globalViewports[pageNumber - 1];
+    if (!canvas || !baseViewport) return null;
+
+    const scaledViewport = baseViewport.clone({ scale: globalDisplayScale });
+    const cssScaleX = scaledViewport.width ? (canvas.offsetWidth / scaledViewport.width) : 1;
+    const cssScaleY = scaledViewport.height ? (canvas.offsetHeight / scaledViewport.height) : 1;
+
+    return { pageContainer, scaledViewport, cssScaleX, cssScaleY };
+}
+
+function getItemDisplayRect(item, renderContext) {
+    if (!item) return null;
+    const originalItem = item.originalItem || item;
+    if (!originalItem.transform) return null;
+
+    const [a, b, c, d, tx, ty] = originalItem.transform;
+    const fontSize = Math.abs(a);
+
+    const viewportPoint = renderContext.scaledViewport.convertToViewportPoint(tx, ty);
+    const displayX = viewportPoint[0] * renderContext.cssScaleX;
+    const displayY = viewportPoint[1] * renderContext.cssScaleY;
+
+    let itemWidth = originalItem.width || fontSize * 0.6;
+    let xOffset = 0;
+
+    if (item.str !== originalItem.str && originalItem.str && originalItem.str.length > 0) {
+        const startRatio = (item.sentenceStartPos || 0) / originalItem.str.length;
+        const endRatio = (item.sentenceEndPos || originalItem.str.length) / originalItem.str.length;
+
+        xOffset = itemWidth * startRatio * globalDisplayScale * renderContext.cssScaleX;
+        itemWidth = itemWidth * (endRatio - startRatio) * globalDisplayScale * renderContext.cssScaleX;
+    } else {
+        itemWidth = itemWidth * globalDisplayScale * renderContext.cssScaleX;
+    }
+
+    const displayW = itemWidth;
+    const displayH = fontSize * globalDisplayScale * renderContext.cssScaleY;
+
+    return {
+        x: displayX + xOffset,
+        y: displayY - displayH,
+        w: displayW,
+        h: displayH
+    };
+}
+
+function rectsIntersect(a, b) {
+    return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+}
+
+function ensureSelectionOverlay(pageContainer) {
+    let overlay = pageContainer.querySelector('.selection-overlay');
+    if (!overlay) {
+        overlay = document.createElement('div');
+        overlay.className = 'selection-overlay';
+        pageContainer.appendChild(overlay);
+    }
+    return overlay;
+}
+
+function clearSelectionOverlays() {
+    document.querySelectorAll('.selection-overlay').forEach(overlay => {
+        overlay.innerHTML = '';
+    });
+}
+
+function removeSelectionActionButton() {
+    if (selectionActionButton) {
+        selectionActionButton.remove();
+        selectionActionButton = null;
+    }
+}
+
+function clearSelectionState() {
+    selectionState = null;
+    clearQaContext();
+    clearSelectionOverlays();
+    removeSelectionActionButton();
+    renderQaContext();
+}
+
+function renderQaContext() {
+    const contextEl = document.getElementById('qa-context');
+    const textEl = document.getElementById('qa-context-text');
+    if (!contextEl || !textEl) return;
+
+    if (pendingQaContext && pendingQaContext.text && pendingQaContext.text.trim()) {
+        textEl.textContent = pendingQaContext.text.trim();
+        contextEl.style.display = 'flex';
+    } else {
+        textEl.textContent = '';
+        contextEl.style.display = 'none';
+    }
+}
+
+function setQaContext(text, ids) {
+    const contextText = (text || '').toString().trim();
+    if (!contextText) {
+        clearQaContext();
+        return;
+    }
+    pendingQaContext = {
+        text: contextText,
+        ids: Array.isArray(ids) ? ids : []
+    };
+    renderQaContext();
+}
+
+function clearQaContext() {
+    pendingQaContext = null;
+    renderQaContext();
+}
+
+function updateSendButtonState() {
+    const qaInput = document.getElementById('qa-input');
+    const qaSend = document.getElementById('qa-send');
+    if (!qaInput || !qaSend) return;
+    const hasText = qaInput.value.trim().length > 0;
+    qaSend.classList.toggle('active', hasText && !qaSend.disabled);
+}
+
+function scrollSectionIntoView(section) {
+    if (!section) return;
+    const behavior = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+        ? 'auto'
+        : 'smooth';
+    requestAnimationFrame(() => {
+        section.scrollIntoView({ behavior, block: 'center' });
+    });
+}
+
+function appendPendingQaSection(question) {
+    const content = document.getElementById('summary-content');
+    if (!content) return null;
+
+    const pendingId = `pending-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
+
+    const section = document.createElement('div');
+    section.className = 'qa-section qa-pending';
+    section.id = `qa-section-${pendingId}`;
+    section.dataset.pendingId = pendingId;
+
+    const header = document.createElement('div');
+    header.className = 'summary-header qa-header';
+    header.innerHTML = `
+        <div class="gutter-col summary-gutter"></div>
+        <div class="summary-title-col">
+            <h1 class="section-title">Q：${escapeHtml(question)}</h1>
+        </div>
+    `;
+
+    const answerContainer = document.createElement('div');
+    answerContainer.className = 'qa-answer';
+
+    const row = document.createElement('div');
+    row.className = 'row qa-pending-row';
+    const gutterCol = document.createElement('div');
+    gutterCol.className = 'gutter-col';
+    const spinner = document.createElement('div');
+    spinner.className = 'status-circle loading-spinner';
+    gutterCol.appendChild(spinner);
+
+    const textCol = document.createElement('div');
+    textCol.className = 'text-col';
+    textCol.textContent = '回答を生成中...';
+
+    row.appendChild(gutterCol);
+    row.appendChild(textCol);
+    answerContainer.appendChild(row);
+
+    section.appendChild(header);
+    section.appendChild(answerContainer);
+    content.appendChild(section);
+    scrollSectionIntoView(section);
+
+    return pendingId;
+}
+
+function removePendingQaSection(pendingId) {
+    if (!pendingId) return;
+    const section = document.getElementById(`qa-section-${pendingId}`);
+    if (section) section.remove();
+}
+
+function buildSelectionRect(pageContainer, startX, startY, endX, endY) {
+    const width = pageContainer.clientWidth;
+    const height = pageContainer.clientHeight;
+    const x1 = Math.max(0, Math.min(startX, endX));
+    const y1 = Math.max(0, Math.min(startY, endY));
+    const x2 = Math.min(width, Math.max(startX, endX));
+    const y2 = Math.min(height, Math.max(startY, endY));
+    return { x: x1, y: y1, w: Math.max(1, x2 - x1), h: Math.max(1, y2 - y1) };
+}
+
+function updateSelectionOverlay(renderContext, selectionRects) {
+    const overlay = ensureSelectionOverlay(renderContext.pageContainer);
+    overlay.innerHTML = '';
+
+    selectionRects.forEach(rect => {
+        const hRect = document.createElement('div');
+        hRect.className = 'selection-rect';
+        Object.assign(hRect.style, {
+            left: `${rect.x}px`,
+            top: `${rect.y}px`,
+            width: `${rect.w}px`,
+            height: `${rect.h}px`
+        });
+        overlay.appendChild(hRect);
+    });
+}
+
+function buildLineGroups(entries) {
+    const sorted = entries.slice().sort((a, b) => {
+        const dy = a.rect.y - b.rect.y;
+        if (Math.abs(dy) > 0.5) return dy;
+        return a.rect.x - b.rect.x;
+    });
+
+    const lines = [];
+    sorted.forEach(entry => {
+        const centerY = entry.rect.y + entry.rect.h / 2;
+        let line = null;
+
+        for (const existing of lines) {
+            if (Math.abs(centerY - existing.centerY) <= existing.threshold) {
+                line = existing;
+                break;
+            }
+        }
+
+        if (!line) {
+            line = {
+                entries: [],
+                centerY,
+                minY: entry.rect.y,
+                maxY: entry.rect.y + entry.rect.h,
+                threshold: Math.max(4, entry.rect.h * 0.7)
+            };
+            lines.push(line);
+        }
+
+        line.entries.push(entry);
+        line.minY = Math.min(line.minY, entry.rect.y);
+        line.maxY = Math.max(line.maxY, entry.rect.y + entry.rect.h);
+        line.centerY = (line.minY + line.maxY) / 2;
+        line.threshold = Math.max(line.threshold, entry.rect.h * 0.7);
+    });
+
+    lines.sort((a, b) => a.centerY - b.centerY);
+    lines.forEach((line, index) => {
+        line.index = index;
+        line.entries.sort((a, b) => a.rect.x - b.rect.x);
+    });
+
+    return lines;
+}
+
+function findLineForY(lines, y) {
+    let direct = null;
+    for (const line of lines) {
+        if (y >= line.minY && y <= line.maxY) {
+            direct = line;
+            break;
+        }
+    }
+    if (direct) return direct;
+
+    let closest = null;
+    let minDist = Infinity;
+    lines.forEach(line => {
+        const dist = Math.abs(line.centerY - y);
+        if (dist < minDist) {
+            minDist = dist;
+            closest = line;
+        }
+    });
+    return closest;
+}
+
+function collectSelectionFromDrag(pageNumber, startPoint, endPoint) {
+    const renderContext = getPageRenderContext(pageNumber);
+    if (!renderContext || globalSentences.length === 0) {
+        return { ids: [], text: '', rects: [], bounds: null };
+    }
+
+    const entries = [];
+    globalSentences.forEach(sentence => {
+        if (sentence.pageNumber !== pageNumber || !sentence.items) return;
+        sentence.items.forEach(item => {
+            const rect = getItemDisplayRect(item, renderContext);
+            if (!rect) return;
+            entries.push({ rect, dbId: sentence.dbId });
+        });
+    });
+
+    if (entries.length === 0) {
+        return { ids: [], text: '', rects: [], bounds: null };
+    }
+
+    let filteredEntries = entries;
+    const pageWidth = renderContext.pageContainer.clientWidth || 1;
+    const minX = Math.min(...entries.map(entry => entry.rect.x));
+    const maxX = Math.max(...entries.map(entry => entry.rect.x + entry.rect.w));
+    const spread = maxX - minX;
+    const isMultiColumn = spread > pageWidth * 0.55;
+    if (isMultiColumn) {
+        const columnBoundary = minX + spread / 2;
+        const startIsLeft = startPoint.x < columnBoundary;
+        filteredEntries = entries.filter(entry => {
+            const centerX = entry.rect.x + entry.rect.w / 2;
+            return startIsLeft ? centerX <= columnBoundary : centerX >= columnBoundary;
+        });
+    }
+
+    const lines = buildLineGroups(filteredEntries);
+    const selectionRect = buildSelectionRect(
+        renderContext.pageContainer,
+        startPoint.x,
+        startPoint.y,
+        endPoint.x,
+        endPoint.y
+    );
+
+    const startLine = findLineForY(lines, startPoint.y);
+    const endLine = findLineForY(lines, endPoint.y);
+
+    let selectedEntries = [];
+    if (!startLine || !endLine || startLine.index === endLine.index) {
+        selectedEntries = filteredEntries.filter(entry => rectsIntersect(selectionRect, entry.rect));
+    } else {
+        const startIndex = startLine.index;
+        const endIndex = endLine.index;
+        const minIndex = Math.min(startIndex, endIndex);
+        const maxIndex = Math.max(startIndex, endIndex);
+
+        lines.forEach(line => {
+            if (line.index < minIndex || line.index > maxIndex) return;
+            if (line.index === startIndex) {
+                line.entries.forEach(entry => {
+                    if (entry.rect.x + entry.rect.w >= startPoint.x) {
+                        selectedEntries.push(entry);
+                    }
+                });
+            } else if (line.index === endIndex) {
+                line.entries.forEach(entry => {
+                    if (entry.rect.x <= endPoint.x) {
+                        selectedEntries.push(entry);
+                    }
+                });
+            } else {
+                selectedEntries.push(...line.entries);
+            }
+        });
+    }
+
+    const selectedIds = new Set();
+    const selectionRects = [];
+    let bounds = null;
+
+    selectedEntries.forEach(entry => {
+        selectedIds.add(entry.dbId);
+        selectionRects.push(entry.rect);
+        if (!bounds) {
+            bounds = { x1: entry.rect.x, y1: entry.rect.y, x2: entry.rect.x + entry.rect.w, y2: entry.rect.y + entry.rect.h };
+        } else {
+            bounds.x1 = Math.min(bounds.x1, entry.rect.x);
+            bounds.y1 = Math.min(bounds.y1, entry.rect.y);
+            bounds.x2 = Math.max(bounds.x2, entry.rect.x + entry.rect.w);
+            bounds.y2 = Math.max(bounds.y2, entry.rect.y + entry.rect.h);
+        }
+    });
+
+    const ids = Array.from(selectedIds).sort((a, b) => a - b);
+    const text = ids.map(id => {
+        const index = sentenceIdMap.get(id);
+        const sentence = index !== undefined ? globalSentences[index] : null;
+        return sentence ? sentence.text : '';
+    }).filter(Boolean).join('\n');
+
+    const normalizedBounds = bounds
+        ? { x: bounds.x1, y: bounds.y1, w: bounds.x2 - bounds.x1, h: bounds.y2 - bounds.y1 }
+        : null;
+
+    return { ids, text, rects: selectionRects, bounds: normalizedBounds };
+}
+
+function showSelectionAction(renderContext, bounds, selectionPayload) {
+    removeSelectionActionButton();
+    if (!bounds) return;
+
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'selection-action';
+    button.textContent = '質問する';
+    button.addEventListener('click', event => {
+        event.stopPropagation();
+        const qaInput = document.getElementById('qa-input');
+        if (!qaInput) return;
+
+        const contextText = selectionPayload.text.trim();
+        setQaContext(contextText, selectionPayload.ids);
+
+        qaInput.focus();
+    });
+
+    const maxLeft = Math.max(0, renderContext.pageContainer.clientWidth - 80);
+    const maxTop = Math.max(0, renderContext.pageContainer.clientHeight - 30);
+    const left = Math.min(bounds.x, maxLeft);
+    const top = Math.max(0, bounds.y - 32);
+
+    Object.assign(button.style, {
+        left: `${left}px`,
+        top: `${top}px`
+    });
+
+    renderContext.pageContainer.appendChild(button);
+    selectionActionButton = button;
+}
+
+function handlePdfMouseDown(event) {
+    if (event.button !== 0) return;
+    if (event.target.closest('.selection-action')) return;
+
+    const pageContainer = event.target.closest('.pdf-page-container');
+    if (!pageContainer) return;
+
+    const pageNumber = parseInt(pageContainer.dataset.pageNumber, 10);
+    const rect = pageContainer.getBoundingClientRect();
+    const startX = event.clientX - rect.left;
+    const startY = event.clientY - rect.top;
+
+    selectionState = {
+        active: true,
+        pageNumber,
+        startX,
+        startY,
+        currentX: startX,
+        currentY: startY
+    };
+
+    clearQaContext();
+    clearSelectionOverlays();
+    removeSelectionActionButton();
+    event.preventDefault();
+}
+
+function handlePdfMouseMove(event) {
+    if (!selectionState || !selectionState.active) return;
+
+    const renderContext = getPageRenderContext(selectionState.pageNumber);
+    if (!renderContext) return;
+
+    const rect = renderContext.pageContainer.getBoundingClientRect();
+    selectionState.currentX = event.clientX - rect.left;
+    selectionState.currentY = event.clientY - rect.top;
+
+    const selectionPayload = collectSelectionFromDrag(
+        selectionState.pageNumber,
+        { x: selectionState.startX, y: selectionState.startY },
+        { x: selectionState.currentX, y: selectionState.currentY }
+    );
+    updateSelectionOverlay(renderContext, selectionPayload.rects);
+    selectionState.payload = selectionPayload;
+}
+
+function handlePdfMouseUp() {
+    if (!selectionState || !selectionState.active) return;
+
+    selectionState.active = false;
+    let payload = selectionState.payload;
+    if (!payload) {
+        const renderContext = getPageRenderContext(selectionState.pageNumber);
+        if (renderContext) {
+            payload = collectSelectionFromDrag(
+                selectionState.pageNumber,
+                { x: selectionState.startX, y: selectionState.startY },
+                { x: selectionState.currentX, y: selectionState.currentY }
+            );
+            updateSelectionOverlay(renderContext, payload.rects);
+        }
+    }
+    if (!payload || payload.ids.length === 0) {
+        clearSelectionOverlays();
+        removeSelectionActionButton();
+        return;
+    }
+
+    const renderContext = getPageRenderContext(selectionState.pageNumber);
+    if (!renderContext) return;
+
+    showSelectionAction(renderContext, payload.bounds, payload);
+}
+
 // ローディングメッセージ表示
 function showLoadingMessage(message) {
     const content = document.getElementById('summary-content');
@@ -1178,6 +2188,91 @@ function showError(message) {
             ${message}
         </div>
     `;
+}
+
+async function sendQuestion() {
+    const input = document.getElementById('qa-input');
+    const button = document.getElementById('qa-send');
+    if (!input || !button) return;
+
+    const question = input.value.trim();
+    if (!question) return;
+    if (!currentPaper || !currentPaper.id) {
+        alert('PDFを選択してください');
+        return;
+    }
+
+    input.value = '';
+    updateSendButtonState();
+    input.disabled = true;
+    button.disabled = true;
+
+    const pendingId = appendPendingQaSection(question);
+
+    try {
+        const response = await fetch(`/papers/${currentPaper.id}/questions`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                question: question,
+                context: pendingQaContext ? { text: pendingQaContext.text, ids: pendingQaContext.ids } : null
+            })
+        });
+
+        const responseText = await response.text();
+        const result = responseText ? JSON.parse(responseText) : {};
+
+        if (!response.ok) {
+            throw new Error(result.error || `Server error: ${response.status}`);
+        }
+
+        removePendingQaSection(pendingId);
+
+        const qa = {
+            id: result.qa_id,
+            question: question,
+            answer: result.answer
+        };
+
+        qaItems.set(qa.id, qa);
+        appendQaSection(qa);
+        clearQaContext();
+        await verifyQa(qa);
+        clearSelectionState();
+
+    } catch (error) {
+        removePendingQaSection(pendingId);
+        alert(`質問に失敗しました: ${error.message}`);
+    } finally {
+        input.disabled = false;
+        button.disabled = false;
+        updateSendButtonState();
+        input.focus();
+    }
+}
+
+async function verifyQa(qa) {
+    showQaGutterLoading(qa.id);
+    try {
+        const response = await fetch(`/qas/${qa.id}/verify`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' }
+        });
+
+        const responseText = await response.text();
+        const result = responseText ? JSON.parse(responseText) : {};
+
+        if (!response.ok) {
+            throw new Error(result.error || `Verification error: ${response.status}`);
+        }
+
+        qa.answer = result.answer || result;
+        qaItems.set(qa.id, qa);
+        displayQaVerification(qa);
+
+    } catch (error) {
+        alert(`質問の検証に失敗しました: ${error.message}`);
+    }
 }
 
 // ===== PDF解析用関数群（sample.htmlから移植） =====
@@ -1953,6 +3048,8 @@ async function loadExistingWorkspace() {
                 console.log('検証結果を表示中...');
                 displayVerificationResults();
             }
+        } else {
+            renderQaSections();
         }
         
         console.log('=== 既存ワークスペース読み込み完了 ===');
@@ -1972,12 +3069,47 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     }
 
+    const qaInput = document.getElementById('qa-input');
+    const qaSend = document.getElementById('qa-send');
+    const qaContextClear = document.getElementById('qa-context-clear');
+    if (qaInput && qaSend) {
+        qaSend.addEventListener('click', sendQuestion);
+        qaInput.addEventListener('keydown', (event) => {
+            if (event.key === 'Enter') {
+                event.preventDefault();
+                sendQuestion();
+            }
+        });
+        qaInput.addEventListener('input', updateSendButtonState);
+        updateSendButtonState();
+    }
+    if (qaContextClear) {
+        qaContextClear.addEventListener('click', () => {
+            clearQaContext();
+            qaInput && qaInput.focus();
+        });
+    }
+
+    window.addEventListener('resize', () => {
+        requestAnimationFrame(updateAllActionBars);
+    });
+
+    const pdfView = document.getElementById('pdf-view');
+    if (pdfView) {
+        pdfView.addEventListener('mousedown', handlePdfMouseDown);
+    }
+    document.addEventListener('mousemove', handlePdfMouseMove);
+    document.addEventListener('mouseup', handlePdfMouseUp);
+
     <% if @paper %>
         currentPaper = {
             id: <%= @paper.id %>,
             url: '<%= @paper.meta["name"] %>',
             count: <%= @paper.meta["count"] || 1 %>
         };
+
+        const qaSeed = <%= (@qa_payload || []).to_json.html_safe %>;
+        qaSeed.forEach(qa => qaItems.set(qa.id, qa));
         
         document.getElementById('upload-area').style.display = 'none';
         document.getElementById('work-area').style.display = 'block';
@@ -1991,10 +3123,10 @@ document.addEventListener('DOMContentLoaded', function() {
                     <% if @paper.summary["summary"] && @paper.summary["summary"].first && @paper.summary["summary"].first.values.first.class == Hash %>
                         verificationData = summaryData;
                     <% end %>
-                    
-                    // ★追加：既存ワークスペースでもハイライト対応の解析を実行
-                    loadExistingWorkspace();
                 <% end %>
+
+                // ★追加：既存ワークスペースでもハイライト対応の解析を実行
+                loadExistingWorkspace();
             });
     <% end %>
 });

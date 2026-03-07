@@ -218,6 +218,9 @@ get '/papers/:id' do
   
   @user_email = session[:user_email]
   @papers = Paper.where(user_id: session[:user_id]).order(created_at: :desc)
+  @qa_payload = Qa.where(paper_id: @paper.id).order(created_at: :asc).map do |qa|
+    { id: qa.id, question: qa.question, answer: qa.answer, context: qa.context }
+  end
   erb :workspace
 end
 
@@ -443,8 +446,114 @@ post '/papers/:id/verify' do
   end
 end
 
+# 質問生成エンドポイント
+post '/papers/:id/questions' do
+  unless session[:user_id]
+    halt 401, { error: 'Unauthorized' }.to_json
+  end
+
+  paper = Paper.find_by(id: params[:id], user_id: session[:user_id])
+  unless paper
+    halt 404, { error: 'Paper not found' }.to_json
+  end
+
+  begin
+    body_content = ""
+
+    if params[:question]
+      body_content = { question: params[:question] }.to_json
+    else
+      input = env['rack.input']
+      input.rewind if input.respond_to?(:rewind)
+      body_content = input.read
+    end
+
+    if body_content.to_s.strip.empty?
+      halt 400, { error: 'Empty request body' }.to_json
+    end
+
+    data = JSON.parse(body_content)
+    question = data['question'].to_s.strip
+    context_payload = data['context']
+    halt 400, { error: 'Question is required' }.to_json if question.empty?
+
+    original_data = paper.original
+    if original_data.blank? || original_data == { 'status' => 'empty' } || original_data == { status: 'empty' }
+      halt 400, { error: 'Original data is not available yet' }.to_json
+    end
+
+    answer = call_openai_api({ question: question, original: original_data, context: context_payload }, 'qa')
+
+    qa = Qa.create!(
+      paper_id: paper.id,
+      question: question,
+      context: context_payload || {},
+      answer: answer
+    )
+
+    content_type :json
+    {
+      success: true,
+      qa_id: qa.id,
+      answer: qa.answer,
+      context: qa.context
+    }.to_json
+
+  rescue JSON::ParserError => e
+    logger.error "JSON Parse Error in question: #{e.message}"
+    halt 400, { error: "Invalid JSON format: #{e.message}" }.to_json
+  rescue ActiveRecord::RecordInvalid => e
+    logger.error "ActiveRecord Invalid in question: #{e.message}"
+    logger.error "Record errors: #{e.record.errors.full_messages}"
+    halt 422, { error: "Database validation failed: #{e.message}" }.to_json
+  rescue StandardError => e
+    logger.error "=== 質問生成エラー詳細 ==="
+    logger.error "Error class: #{e.class}"
+    logger.error "Error message: #{e.message}"
+    logger.error "Error backtrace: #{e.backtrace.join("\n")}"
+    halt 500, { error: 'Question answer failed' }.to_json
+  end
+end
+
+# 質問検証エンドポイント
+post '/qas/:id/verify' do
+  unless session[:user_id]
+    halt 401, { error: 'Unauthorized' }.to_json
+  end
+
+  qa = Qa.find_by(id: params[:id])
+  unless qa
+    halt 404, { error: 'Question not found' }.to_json
+  end
+
+  paper = qa.paper
+  unless paper && paper.user_id == session[:user_id]
+    halt 404, { error: 'Paper not found' }.to_json
+  end
+
+  begin
+    verification_response = call_openai_api({ summary: qa.answer, original: paper.original }, 'verify_qa')
+    qa.update!(answer: verification_response)
+
+    content_type :json
+    { success: true, answer: qa.answer }.to_json
+
+  rescue ActiveRecord::RecordInvalid => e
+    logger.error "ActiveRecord Invalid in qa verification: #{e.message}"
+    logger.error "Record errors: #{e.record.errors.full_messages}"
+    halt 422, { error: "Database validation failed: #{e.message}" }.to_json
+  rescue StandardError => e
+    logger.error "=== 質問検証エラー詳細 ==="
+    logger.error "Error class: #{e.class}"
+    logger.error "Error message: #{e.message}"
+    logger.error "Error backtrace: #{e.backtrace.join("\n")}"
+    halt 500, { error: 'Question verification failed' }.to_json
+  end
+end
+
 OPENAI_SUMMARY_MODEL = 'gpt-4o'
 OPENAI_VERIFY_MODEL = 'gpt-4o'
+OPENAI_QA_MODEL = 'gpt-4o'
 
 # OpenAI API呼び出し関数
 def call_openai_api(data, action)
@@ -453,10 +562,23 @@ def call_openai_api(data, action)
     prompt = build_summary_prompt(data)
     raw_response = fetch_openai_json(prompt, OPENAI_SUMMARY_MODEL)
     normalize_summary_output(raw_response)
+  when 'qa'
+    question = data[:question] || data['question']
+    original_data = data[:original] || data['original']
+    context_payload = data[:context] || data['context'] || {}
+    prompt = build_qa_prompt(question, original_data, context_payload)
+    raw_response = fetch_openai_json(prompt, OPENAI_QA_MODEL)
+    normalize_summary_output(raw_response)
   when 'verify'
     summary_data = data[:summary] || data['summary'] || {}
     original_data = data[:original] || data['original'] || {}
-    prompt = build_verify_prompt(summary_data, original_data)
+    prompt = build_verify_prompt(summary_data, original_data, '要約')
+    raw_response = fetch_openai_json(prompt, OPENAI_VERIFY_MODEL)
+    apply_verification_to_summary(summary_data, raw_response)
+  when 'verify_qa'
+    summary_data = data[:summary] || data['summary'] || {}
+    original_data = data[:original] || data['original'] || {}
+    prompt = build_verify_prompt(summary_data, original_data, '回答')
     raw_response = fetch_openai_json(prompt, OPENAI_VERIFY_MODEL)
     apply_verification_to_summary(summary_data, raw_response)
   else
@@ -528,12 +650,65 @@ def build_summary_prompt(sentences)
   PROMPT
 end
 
-def build_verify_prompt(summary_data, original_data)
+def build_qa_prompt(question, original_data, context_payload)
+  safe_question = question.to_s.strip
+  context_payload ||= {}
+  context_ids = Array(context_payload['ids'] || context_payload[:ids]).map(&:to_i).uniq
+  context_text = context_payload['text'] || context_payload[:text]
+
+  selected_block =
+    if context_ids.any?
+      context_ids.map do |id|
+        sentence = original_data[id.to_s] || original_data[id] || ''
+        "#{id}: #{sentence}"
+      end.join("\n")
+    else
+      ""
+    end
+
+  full_block = format_sentences_for_prompt(original_data)
+
+  context_text_block = context_text.to_s.strip
+
+  <<~PROMPT
+    論文の内容に基づいて質問に答えてください。
+    論文の内容をそのまま返すのではなく、ユーザーの求めていることに合わせて柔軟に回答を作ってください。
+    原文のコピペや同じ語順の長い引用は避けてください
+    直接引用が必要な場合は最小限、回答の大部分は自分の言葉で書いてください。（ただし絶対に正確さは保ってください）
+    質問: "#{safe_question}"
+
+    #{context_text_block.empty? ? "" : "選択範囲テキスト:\\n#{context_text_block}\\n"}
+    #{context_ids.any? ? "選択範囲（原文番号付き）：" : ""}
+    #{selected_block}
+
+    原文（全文・原文番号付き）：
+    #{full_block}
+
+    次のスキーマに従った JSON オブジェクトのみ を返してください。JSONの前後に文字を入れないでください。
+    例： {
+      "summary": [
+        {"1":"回答文1文分", "trust": 0, "reason": ""},{...
+      ],
+      "reference": [
+        {"1":[1, 2, 6]},
+        {"//summaryのID番号":[//その番号の回答文が参考にしている原文番号全てを配列に入れる]}
+      ]
+    }
+    ルール：
+    回答文は日本語で出力してください。
+    {"1":"回答文1文分", "trust": 0, "reason": ""} のsummary sentenceには日本語で、"summary": []内のオブジェクト一個につき回答文一文を順に入れてってください。
+    summary の項目番号は 1 から始まる連番にしてください。
+    すべての項目で trust は 0、reason は空文字列にしてください。
+    "reference": [の項目にはその回答文番号と関連するすべての原文番号を格納してね
+  PROMPT
+end
+
+def build_verify_prompt(summary_data, original_data, label)
   summary_lines, original_lines = build_verify_context(summary_data, original_data)
   <<~PROMPT
-    [要約検証]
+    [#{label}検証]
 
-    論文の要約検証をしています
+    論文の#{label}検証をしています
     出力してほしい内容の詳細↓↓↓
     ⭐️大切なのは、本来要約文に問題がないことが一番ということです。また論文の研究の正確な理解に支障がない言い換え、例えば言い換えてるけど内容は妥当などは問題ないです。理由は一切入れずに該当箇所とそれが要約の信頼性チェックのどの観点のどれに引っかかったのかだけ教えてください
     1ハルシネーションチェック：
